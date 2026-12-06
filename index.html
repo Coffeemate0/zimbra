@@ -6,6 +6,7 @@
 <title>Zimbra</title>
 <!-- Pinned supabase-js v2 from a free CDN. Change the version here only if you want to upgrade. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
 <style>
 /* ===== STYLE: colors are black/white/gray. Change :root values to re-theme. ===== */
 :root{--ink:#202124;--gray:#5f6368;--line:#dadce0;--soft:#f1f3f4;--dino:#535353}
@@ -14,14 +15,28 @@ html,body{height:100%}
 body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff;color:var(--ink);overflow:hidden}
 .screen{display:none;height:100dvh;align-items:center;justify-content:center;flex-direction:column;padding:16px}
 .screen.on{display:flex}
-/* --- landing --- */
-#land{align-items:flex-start;max-width:600px;margin:0 auto}
-#dino{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+/* --- landing: lookalike of the browser offline page --- */
+#land{align-items:center;justify-content:flex-start;padding-top:max(24px,8vh);overflow-y:auto}
+.page{width:min(600px,100%)}
+.runner{position:relative;height:118px;margin-bottom:26px}
+.score{position:absolute;right:0;top:0;font:20px/1 "VT323","Courier New",monospace;color:#535353;letter-spacing:1px}
+.score i{font-style:normal;color:#757575;margin-right:12px}
+#dino{position:absolute;left:0;bottom:9px;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
 #dino.hop{animation:hop .25s}
-@keyframes hop{50%{transform:translateY(-10px)}}
-.ground{display:flex;align-items:flex-end;gap:40px;border-bottom:2px solid var(--dino);width:100%;padding-bottom:0;margin-bottom:28px}
-h1{font:500 24px system-ui,sans-serif;margin-bottom:8px}
-.err-code{color:var(--gray);font-size:12px;margin-top:20px}
+@keyframes hop{50%{transform:translateY(-14px)}}
+#cactus{position:absolute;left:21%;bottom:9px}
+#cluster{position:absolute;right:0;bottom:9px;display:flex;align-items:flex-end;gap:2px}
+.cloud{position:absolute}
+#ground{position:absolute;left:0;bottom:0;width:100%;height:10px}
+.page h1{font:500 21px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#202124;margin-bottom:22px}
+.page p,.page li{color:#5f6368;font-size:14px;line-height:1.6}
+.page ul{margin:6px 0 0 0;padding-left:26px;color:#5f6368}
+.lnk{color:#4a5fd6}
+.err-code{color:#5f6368;font-size:12px;margin-top:22px}
+.slow{display:flex;align-items:center;gap:10px;width:max-content;margin:34px auto 0;padding:6px 14px;border-radius:16px;background:#f1f3f4;color:#5f6368;font-size:13px;cursor:pointer;user-select:none}
+.sw{position:relative;width:30px;height:12px;border-radius:8px;background:#bdc1c6;display:inline-block}
+.sw::after{content:"";position:absolute;top:-2px;left:-2px;width:16px;height:16px;border-radius:50%;background:#80868b;transition:left .15s}
+.sw.on{background:#aecbfa}.sw.on::after{left:16px;background:#1a73e8}
 /* --- access --- */
 #access form{display:flex;gap:8px;width:min(320px,100%)}
 input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;outline:none;min-width:0}
@@ -53,10 +68,22 @@ header b{letter-spacing:1px}
 
 <!-- LANDING: fake offline page. No login, no menu. -->
 <section id="land" class="screen on">
-  <div class="ground"><div id="dino" role="img" aria-label="dinosaur"></div><div id="cactus"></div></div>
-  <h1>No internet</h1>
-  <p>Try checking the network cables, modem, and router.</p>
-  <p class="err-code">ERR_INTERNET_DISCONNECTED</p>
+  <div class="page">
+    <div class="runner">
+      <div class="score"><i>HI 00657</i>00046</div>
+      <svg class="cloud" style="left:25%;top:30px" width="46" height="14" viewBox="0 0 46 14" fill="none" stroke="#c4c4c4" stroke-width="1.5"><path d="M4 12h38a3 3 0 0 0 0-6h-3a7 7 0 0 0-13-2 6 6 0 0 0-11 2h-3a3.5 3.5 0 0 0-8 6z"/></svg>
+      <svg class="cloud" style="left:72%;top:24px" width="46" height="14" viewBox="0 0 46 14" fill="none" stroke="#c4c4c4" stroke-width="1.5"><path d="M4 12h38a3 3 0 0 0 0-6h-3a7 7 0 0 0-13-2 6 6 0 0 0-11 2h-3a3.5 3.5 0 0 0-8 6z"/></svg>
+      <div id="dino" role="img" aria-label="dinosaur"></div>
+      <div id="cactus"></div>
+      <div id="cluster"></div>
+      <svg id="ground" preserveAspectRatio="none" viewBox="0 0 600 10"><g stroke="#535353" stroke-width="1.2" fill="none"><path d="M0 1h600"/><path d="M226 1.6q10 4 22 0M120 4h6M300 5h9M410 3h5M470 6h8M60 6h5M540 4h7"/></g></svg>
+    </div>
+    <h1>No internet</h1>
+    <p>Try:</p>
+    <ul><li>Checking the network cables, modem, and router</li><li>Reconnecting to Wi-Fi</li><li><span class="lnk">Running Windows Network Diagnostics</span></li></ul>
+    <p class="err-code">ERR_INTERNET_DISCONNECTED</p>
+    <div class="slow" id="slow"><span>Start slower</span><i class="sw on"></i></div>
+  </div>
 </section>
 
 <!-- ACCESS: appears after 5 dino clicks -->
@@ -105,14 +132,16 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 let uid = null, room = null, chan = null, idleT = null, hbT = null;
 
 /* ---------- pixel art (each string row = one pixel row, # = filled) ---------- */
-const DINO = ["........#######..","........##.######","........#########","........#########","........#####....","#......######....","#.....#######.#..","##...#########.#.","###.###########..",".##############..","..#############..","...###########...","....#########....",".....##..##......",".....#...#.......",".....##..##......"];
-const CACTUS = ["..#..","#.#.#","#.#.#","#####","..#..","..#..","..#.."];
+const DINO = ["..........#########...", "..........###########.", "..........##.#########", "..........###########.", "..........###########.", "..........########....", "..........#####.......", "..........#####.......", "#........######.......", "#.......########......", "##......########.##...", "###....########...#...", "####..#########.......", ".#############........", "..############........", "...##########.........", "....########..........", ".....#######..........", ".....#######..........", ".....###..###.........", ".....###..###.........", ".....##...##..........", ".....##...##.........."];
+function cactus(trunk){const a="..#.###.#..",j="..#######..",t="....###....";return ["....###....","....###....",a,a,a,a,j,j,...Array(trunk).fill(t)];}
 function sprite(rows, px) {
   let r = ""; rows.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") r += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }));
   return `<svg width="${rows[0].length * px}" height="${rows.length * px}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" fill="#535353">${r}</svg>`;
 }
-$("dino").innerHTML = sprite(DINO, 5);      // 5 = pixel size; change to resize dino
-$("cactus").innerHTML = sprite(CACTUS, 5);
+$("dino").innerHTML = sprite(DINO, 2);
+$("cactus").innerHTML = sprite(cactus(19), 2);
+$("cluster").innerHTML = sprite(cactus(12), 2) + sprite(cactus(14), 2) + sprite(cactus(12), 2);
+$("slow").onclick = () => $("slow").querySelector(".sw").classList.toggle("on"); // decoration only
 
 /* ---------- screens ---------- */
 function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); }
