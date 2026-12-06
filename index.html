@@ -87,10 +87,11 @@ header b{letter-spacing:1px}
    ===================================================================== */
 const SUPABASE_URL = "https://popbbfeeapvyxigawfbp.supabase.co"; // <-- CHANGE: Supabase > Project Settings > API > Project URL
 const SUPABASE_KEY = "sb_publishable_BAlGfdhZNyLi_O15IBumdQ_v1_gcXJc";         // <-- CHANGE: same page, "anon public" / "publishable" key ONLY. NEVER the service_role key.
-const APP_SALT = "xk82-mango-q71z-bluecat-9033"; // <-- CHANGE ONCE before first use, then never again (changing it makes every old code stop matching its room)
+const APP_SALT     = "xk82-mango-q71z-bluecat-9033"; // <-- CHANGE ONCE before first use, then never again (changing it makes every old code stop matching its room)
 
 /* Optional tuning */
 const IDLE_MS      = 3 * 60 * 1000; // inactivity limit (3 minutes). Use 10000 for quick testing.
+const IDLE_MODE    = "messages";    // "messages" = idle when NO chat message is sent or received for IDLE_MS (mouse/keyboard do not count). "activity" = any mouse/keyboard/touch also counts.
 const CLICKS       = 5;             // dino clicks needed to reveal access screen
 const CLICK_GAP_MS = 2500;          // clicks further apart than this restart the count
 const MIN_CODE     = 3;             // minimum code length. Short codes are easy to guess: join right away, avoid "red"/"blue"; 16+ is safest.
@@ -159,7 +160,7 @@ $("af").addEventListener("submit", async e => {
     await openChat();
   } catch (err) {
     // Same message for "room full" and "bad code" so nothing leaks about which rooms exist
-    aerr(/ROOM_FULL|BAD_CODE/.test(err.message || "") ? "Access denied." : "Could not connect. Check setup and network.");
+    aerr(/ROOM_FULL|BAD_CODE/.test(err.message || "") ? "Access denied." : "Could not connect: " + (err.message || err)); // shows the real reason; once everything works you may shorten this to a generic message
   } finally { $("go").disabled = false; }
 });
 
@@ -167,7 +168,7 @@ $("af").addEventListener("submit", async e => {
 async function openChat() {
   $("list").innerHTML = ""; cerr(""); show("chat"); $("msg").focus();
   chan = sb.channel("room-" + room)
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "room_id=eq." + room }, p => addMsg(p.new))
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "room_id=eq." + room }, p => { addMsg(p.new); if (p.new.kind !== "system") bump(); }) // a new chat message (from either person) restarts the idle count
     .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, p => { const n = document.querySelector(`[data-id="${p.old.id}"]`); if (n) n.remove(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "room_members", filter: "room_id=eq." + room }, loadPeer)
     .subscribe(s => {
@@ -222,7 +223,7 @@ $("f").addEventListener("submit", async e => {
   const { data, error } = await sb.from("messages").insert({ room_id: room, sender: uid, body }).select().single();
   $("send").disabled = false;
   if (error) return fail(error, "Not sent. Your text is still in the box.");
-  $("msg").value = ""; addMsg(data); $("msg").focus(); // text is cleared ONLY after the server accepted it
+  $("msg").value = ""; addMsg(data); bump(); $("msg").focus(); // text is cleared ONLY after the server accepted it
 });
 function fail(err, text) {
   if (/JWT|expired|not authenticated/i.test(err.message || "")) { leave(); aerr("Session expired. Enter the code again."); show("access"); return; }
@@ -233,7 +234,7 @@ window.addEventListener("online", () => { if (room) { loadMsgs(); loadPeer(); ce
 
 /* ---------- 3-minute inactivity ---------- */
 function bump() { clearTimeout(idleT); if (room) idleT = setTimeout(goBusy, IDLE_MS); }
-["mousemove", "mousedown", "keydown", "touchstart", "scroll", "input"].forEach(ev => addEventListener(ev, bump, { passive: true, capture: true }));
+if (IDLE_MODE === "activity") ["mousemove", "mousedown", "keydown", "touchstart", "scroll", "input"].forEach(ev => addEventListener(ev, bump, { passive: true, capture: true }));
 async function goBusy() {
   const r = room;
   leave();                                            // only THIS browser returns to the landing page
