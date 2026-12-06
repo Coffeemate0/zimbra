@@ -208,7 +208,7 @@ function addMsg(m) {
 async function loadPeer() {
   if (!room) return;
   const { data } = await sb.from("room_members").select("user_id,last_seen,busy").eq("room_id", room);
-  const p = (data || []).find(r => r.user_id !== uid);
+  const p = (data || []).filter(r => r.user_id !== uid).sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen))[0]; // most recently active other device
   if (!p) return status("WAITING FOR PARTNER");
   if (p.busy) return status("BUSY");
   const age = Date.now() - new Date(p.last_seen).getTime();
