@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>No internet</title>
+<!-- Pinned supabase-js v2 from a free CDN. Change the version here only if you want to upgrade. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+/* ===== STYLE: colors are black/white/gray. Change :root values to re-theme. ===== */
+:root{--ink:#202124;--gray:#5f6368;--line:#dadce0;--soft:#f1f3f4;--dino:#535353}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff;color:var(--ink);overflow:hidden}
+.screen{display:none;height:100dvh;align-items:center;justify-content:center;flex-direction:column;padding:16px}
+.screen.on{display:flex}
+/* --- landing --- */
+#land{align-items:flex-start;max-width:600px;margin:0 auto}
+#dino{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+#dino.hop{animation:hop .25s}
+@keyframes hop{50%{transform:translateY(-10px)}}
+.ground{display:flex;align-items:flex-end;gap:40px;border-bottom:2px solid var(--dino);width:100%;padding-bottom:0;margin-bottom:28px}
+h1{font:500 24px system-ui,sans-serif;margin-bottom:8px}
+.err-code{color:var(--gray);font-size:12px;margin-top:20px}
+/* --- access --- */
+#access form{display:flex;gap:8px;width:min(320px,100%)}
+input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;outline:none;min-width:0}
+input:focus{border-color:var(--ink)}
+button{font:inherit;padding:10px 16px;border:0;border-radius:8px;background:var(--ink);color:#fff;cursor:pointer}
+button:disabled{opacity:.4}
+button:focus-visible{outline:2px solid var(--gray);outline-offset:2px}
+#access input{flex:1}
+#aerr{color:#b00020;font-size:12px;min-height:18px;margin-top:10px}
+/* --- chat: desktop target is 380x520, mobile fills the screen --- */
+.panel{width:min(380px,100%);height:min(520px,100%);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+@media(max-width:480px){#chat{padding:0}.panel{border:0;border-radius:0;width:100%;height:100%}}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+header b{letter-spacing:1px}
+#st{font-size:11px;color:var(--gray)}
+#x{background:none;color:var(--gray);padding:0 0 0 12px}
+#list{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column}
+.m{max-width:80%;padding:7px 11px;border-radius:14px;margin:3px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.m small{display:block;font-size:10px;opacity:.55;margin-top:2px}
+.me{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:4px}
+.them{align-self:flex-start;background:var(--soft);border-bottom-left-radius:4px}
+.sys{align-self:center;font-size:11px;color:var(--gray);letter-spacing:1px;margin:8px 0}
+#cerr{font-size:12px;color:#b00020;padding:0 14px;min-height:16px}
+#f{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+#msg{flex:1;font-size:16px} /* 16px stops iOS zoom on focus */
+@media(prefers-reduced-motion:reduce){#dino.hop{animation:none}}
+</style></head>
+<body>
+
+<!-- LANDING: fake offline page. No login, no menu. -->
+<section id="land" class="screen on">
+  <div class="ground"><div id="dino" role="img" aria-label="dinosaur"></div><div id="cactus"></div></div>
+  <h1>No internet</h1>
+  <p>Try checking the network cables, modem, and router.</p>
+  <p class="err-code">ERR_INTERNET_DISCONNECTED</p>
+</section>
+
+<!-- ACCESS: appears after 5 dino clicks -->
+<section id="access" class="screen">
+  <form id="af" autocomplete="off">
+    <input id="code" type="password" placeholder="Code" autocomplete="off" aria-label="Access code">
+    <button id="go">ENTER</button>
+  </form>
+  <div id="aerr" role="alert"></div>
+</section>
+
+<!-- CHAT -->
+<section id="chat" class="screen">
+  <div class="panel">
+    <header><b>OFFLINE.</b><span><span id="st"></span><button id="x" title="Leave" aria-label="Leave">&times;</button></span></header>
+    <div id="list"></div>
+    <div id="cerr" role="alert"></div>
+    <form id="f" autocomplete="off">
+      <input id="msg" maxlength="2000" placeholder="Message" aria-label="Message">
+      <button id="send">Send</button>
+    </form>
+  </div>
+</section>
+
+<script>
+/* =====================================================================
+   CONFIG - the ONLY lines you must edit
+   ===================================================================== */
+const SUPABASE_URL = "https://popbbfeeapvyxigawfbp.supabase.co"; // <-- CHANGE: Supabase > Project Settings > API > Project URL
+const SUPABASE_KEY = "sb_publishable_BAlGfdhZNyLi_O15IBumdQ_v1_gcXJc";         // <-- CHANGE: same page, "anon public" / "publishable" key ONLY. NEVER the service_role key.
+const APP_SALT = "xk82-mango-q71z-bluecat-9033"; // <-- CHANGE ONCE before first use, then never again (changing it makes every old code stop matching its room)
+
+/* Optional tuning */
+const IDLE_MS      = 3 * 60 * 1000; // inactivity limit (3 minutes). Use 10000 for quick testing.
+const CLICKS       = 5;             // dino clicks needed to reveal access screen
+const CLICK_GAP_MS = 2500;          // clicks further apart than this restart the count
+const MIN_CODE     = 3;             // minimum code length. Short codes are easy to guess: join right away, avoid "red"/"blue"; 16+ is safest.
+const HEARTBEAT_MS = 30000;         // how often "last seen" is refreshed
+/* ===================================================================== */
+
+const $ = id => document.getElementById(id);
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true } // session saved in localStorage = same device identity after refresh/reopen
+});
+let uid = null, room = null, chan = null, idleT = null, hbT = null;
+
+/* ---------- pixel art (each string row = one pixel row, # = filled) ---------- */
+const DINO = ["........#######..","........##.######","........#########","........#########","........#####....","#......######....","#.....#######.#..","##...#########.#.","###.###########..",".##############..","..#############..","...###########...","....#########....",".....##..##......",".....#...#.......",".....##..##......"];
+const CACTUS = ["..#..","#.#.#","#.#.#","#####","..#..","..#..","..#.."];
+function sprite(rows, px) {
+  let r = ""; rows.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") r += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }));
+  return `<svg width="${rows[0].length * px}" height="${rows.length * px}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" fill="#535353">${r}</svg>`;
+}
+$("dino").innerHTML = sprite(DINO, 5);      // 5 = pixel size; change to resize dino
+$("cactus").innerHTML = sprite(CACTUS, 5);
+
+/* ---------- screens ---------- */
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); }
+const aerr = t => $("aerr").textContent = t || "";
+const cerr = t => $("cerr").textContent = t || "";
+const status = t => $("st").textContent = t || "";
+
+/* ---------- hidden entrance: 5 clicks on the dino ---------- */
+let clicks = 0, lastClick = 0;
+$("dino").addEventListener("click", () => {
+  const now = Date.now();
+  clicks = now - lastClick > CLICK_GAP_MS ? 1 : clicks + 1;
+  lastClick = now;
+  $("dino").classList.remove("hop"); void $("dino").offsetWidth; $("dino").classList.add("hop");
+  if (clicks >= CLICKS) { clicks = 0; aerr(""); show("access"); $("code").focus(); }
+});
+
+/* ---------- identity + code hashing ---------- */
+async function ensureUid() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) return session.user.id;
+  // Needs Authentication > Providers > "Allow anonymous sign-ins" ON in Supabase
+  const { data, error } = await sb.auth.signInAnonymously();
+  if (error) throw error;
+  return data.user.id;
+}
+async function hashCode(code) { // SHA-256(salt + code) in hex; the plain code never leaves the browser
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(APP_SALT + code));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* ---------- enter a room ---------- */
+$("af").addEventListener("submit", async e => {
+  e.preventDefault();
+  const code = $("code").value.trim().toLowerCase(); // "Red", " red" and "RED" all open the same room (remove .toLowerCase() to make codes case-sensitive)
+  aerr("");
+  if (code.length < MIN_CODE) return aerr("Code must be at least " + MIN_CODE + " characters.");
+  if (!navigator.onLine) return aerr("No connection.");
+  $("go").disabled = true;
+  try {
+    uid = await ensureUid();
+    const { data, error } = await sb.rpc("join_room", { p_hash: await hashCode(code) }); // server creates/joins atomically
+    if (error) throw error;
+    room = data; $("code").value = "";
+    await openChat();
+  } catch (err) {
+    // Same message for "room full" and "bad code" so nothing leaks about which rooms exist
+    aerr(/ROOM_FULL|BAD_CODE/.test(err.message || "") ? "Access denied." : "Could not connect. Check setup and network.");
+  } finally { $("go").disabled = false; }
+});
+
+/* ---------- chat ---------- */
+async function openChat() {
+  $("list").innerHTML = ""; cerr(""); show("chat"); $("msg").focus();
+  chan = sb.channel("room-" + room)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "room_id=eq." + room }, p => addMsg(p.new))
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, p => { const n = document.querySelector(`[data-id="${p.old.id}"]`); if (n) n.remove(); })
+    .on("postgres_changes", { event: "*", schema: "public", table: "room_members", filter: "room_id=eq." + room }, loadPeer)
+    .subscribe(s => {
+      if (s === "SUBSCRIBED") { loadMsgs(); loadPeer(); }          // also re-syncs missed messages after a reconnect
+      else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(s)) status("RECONNECTING...");
+    });
+  hbT = setInterval(() => { sb.rpc("touch", { p_room: room }); loadPeer(); }, HEARTBEAT_MS);
+  bump();
+}
+async function loadMsgs() {
+  const { data, error } = await sb.from("messages").select("*").eq("room_id", room).order("created_at").limit(500); // 500 = history shown; raise if needed
+  if (error) return fail(error);
+  $("list").innerHTML = ""; data.forEach(addMsg);
+}
+function addMsg(m) {
+  if (document.querySelector(`[data-id="${m.id}"]`)) return; // dedupe (realtime + own send)
+  const d = document.createElement("div"); d.dataset.id = m.id;
+  const t = new Date(m.created_at);
+  if (m.kind === "system") { d.className = "sys"; d.textContent = m.body; }
+  else {
+    d.className = "m " + (m.sender === uid ? "me" : "them");
+    d.textContent = m.body; // textContent = no HTML injection
+    const s = document.createElement("small");
+    s.textContent = (t.toDateString() === new Date().toDateString() ? "" : t.toLocaleDateString([], { month: "short", day: "numeric" }) + " ") + t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    d.appendChild(s);
+    if (m.sender === uid) d.title = "Double-click to delete";
+    d.ondblclick = async () => { // manual delete of your own message
+      if (m.sender !== uid || !confirm("Delete this message?")) return;
+      const { error } = await sb.from("messages").delete().eq("id", m.id);
+      if (error) cerr("Could not delete."); else d.remove();
+    };
+  }
+  const l = $("list"), atBottom = l.scrollHeight - l.scrollTop - l.clientHeight < 80;
+  l.appendChild(d);
+  if (atBottom || m.sender === uid) l.scrollTop = l.scrollHeight;
+}
+async function loadPeer() {
+  if (!room) return;
+  const { data } = await sb.from("room_members").select("user_id,last_seen,busy").eq("room_id", room);
+  const p = (data || []).find(r => r.user_id !== uid);
+  if (!p) return status("WAITING FOR PARTNER");
+  if (p.busy) return status("BUSY");
+  const age = Date.now() - new Date(p.last_seen).getTime();
+  status(age < HEARTBEAT_MS * 2.5 ? "ONLINE" : "LAST SEEN " + new Date(p.last_seen).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+}
+$("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const body = $("msg").value.trim();
+  if (!body) return;                                  // empty messages ignored
+  if (!navigator.onLine) return cerr("Offline. Message not sent.");
+  $("send").disabled = true; cerr("");
+  const { data, error } = await sb.from("messages").insert({ room_id: room, sender: uid, body }).select().single();
+  $("send").disabled = false;
+  if (error) return fail(error, "Not sent. Your text is still in the box.");
+  $("msg").value = ""; addMsg(data); $("msg").focus(); // text is cleared ONLY after the server accepted it
+});
+function fail(err, text) {
+  if (/JWT|expired|not authenticated/i.test(err.message || "")) { leave(); aerr("Session expired. Enter the code again."); show("access"); return; }
+  cerr(text || "Connection problem.");
+}
+window.addEventListener("offline", () => status("OFFLINE"));
+window.addEventListener("online", () => { if (room) { loadMsgs(); loadPeer(); cerr(""); } });
+
+/* ---------- 3-minute inactivity ---------- */
+function bump() { clearTimeout(idleT); if (room) idleT = setTimeout(goBusy, IDLE_MS); }
+["mousemove", "mousedown", "keydown", "touchstart", "scroll", "input"].forEach(ev => addEventListener(ev, bump, { passive: true, capture: true }));
+async function goBusy() {
+  const r = room;
+  leave();                                            // only THIS browser returns to the landing page
+  for (let i = 0; i < 3; i++) {                       // server inserts "OTHER PERSON IS BUSY" once per idle period
+    const { error } = await sb.rpc("set_busy", { p_room: r });
+    if (!error) break;
+    await new Promise(res => setTimeout(res, 5000));
+  }
+}
+function leave() {
+  room = null; clearTimeout(idleT); clearInterval(hbT);
+  if (chan) { sb.removeChannel(chan); chan = null; }
+  $("list").innerHTML = ""; $("msg").value = ""; cerr(""); status("");
+  clicks = 0; show("land");
+}
+$("x").addEventListener("click", leave);
+</script>
+</body></html>
