@@ -91,7 +91,7 @@ const APP_SALT     = "xk82-mango-q71z-bluecat-9033"; // <-- CHANGE ONCE before f
 
 /* Optional tuning */
 const IDLE_MS      = 3 * 60 * 1000; // inactivity limit (3 minutes). Use 10000 for quick testing.
-const IDLE_MODE    = "messages";    // "messages" = idle when NO chat message is sent or received for IDLE_MS (mouse/keyboard do not count). "activity" = any mouse/keyboard/touch also counts.
+const IDLE_MODE    = "messages";    // "messages" = YOU go idle when YOU have not sent a message for IDLE_MS (each person has their own timer; mouse/keyboard do not count). "activity" = any mouse/keyboard/touch also counts.
 const CLICKS       = 5;             // dino clicks needed to reveal access screen
 const CLICK_GAP_MS = 2500;          // clicks further apart than this restart the count
 const MIN_CODE     = 3;             // minimum code length. Short codes are easy to guess: join right away, avoid "red"/"blue"; 16+ is safest.
@@ -168,7 +168,7 @@ $("af").addEventListener("submit", async e => {
 async function openChat() {
   $("list").innerHTML = ""; cerr(""); show("chat"); $("msg").focus();
   chan = sb.channel("room-" + room)
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "room_id=eq." + room }, p => { addMsg(p.new); if (p.new.kind !== "system") bump(); }) // a new chat message (from either person) restarts the idle count
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "room_id=eq." + room }, p => addMsg(p.new)) // incoming messages do NOT restart your idle count; only YOUR own sent messages do
     .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, p => { const n = document.querySelector(`[data-id="${p.old.id}"]`); if (n) n.remove(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "room_members", filter: "room_id=eq." + room }, loadPeer)
     .subscribe(s => {
